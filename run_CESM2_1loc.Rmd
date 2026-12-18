@@ -1,0 +1,184 @@
+---
+title: "Code from *Improved statistical modeling of land near-surface temperature maxima with physics-informed upper bounds*"
+author: "Laurie Leterrier, Marine Demangeot, Nicolas Meyer, Philippe Naveau, Robin Noyelle and Thomas Opitz"
+date: "`r format(Sys.Date(), '%m/%d/%Y')`"
+output: html_document
+---
+
+```{css, echo=FALSE}
+h1.title,
+h4.author,
+h4.date {
+  text-align: center;
+}
+```
+
+<div style="height: 1cm;"></div>
+
+For a given location, we model the annual maximum temperatures $T$ by a reparametrized GEV distribution such as $T(t) \sim GEV(\beta(t), \sigma, \xi)$, with $t$ the year and $\beta$ the upper bound depending on the GMST variable as $\beta(t) = a + b \times \widetilde{GMST(t)}$, with $\widetilde{GMST(t)} = GMST(t) - \overline{GMST}_{train}$.
+
+In this example, we will estimate the GEV parameters for all the statistical models studied in the paper, using data for one location and the first ensemble member as training data.
+
+## Data
+
+```{r, echo = FALSE, message = FALSE}
+library(maps)
+library(mapdata)
+library(evgam)
+library(evd)
+library(LaplacesDemon)
+
+source("fcts.R")
+```
+
+```{r, echo = FALSE}
+# We get the data for the location studied.
+data <- read.csv(file="data_CVDL_1M.csv")
+rownames(data) <- data[,1]
+data <- data[,-1]
+data_GMST <- data[,101:200]
+data_mb1 <- data[,c("Ts_M1","T500_M1","Z500_M1","mQ_M1","Zs","long","lat")]
+colnames(data_mb1) <- c("Ts","T500","Z500","mQ","Zs","long","lat")
+data_Ts <- data[,1:100]
+```
+
+We study the following location in France:
+```{r}
+map('worldHires', xlim=c(-179.99,180), ylim=c(31.7,81))
+points(x=data_mb1[1,"long"], y=data_mb1[1,"lat"], pch=16, col="red", cex=0.7)
+
+```
+
+The data simulated by the climate model are represented in the next figure. We will use data over 1945--2014 from the first ensemble member as the training data.
+```{r}
+plot(x=1850:2100, y=data_Ts[,1], ylim=c(min(c(unlist(data_Ts))),max(c(unlist(data_Ts)))+5), type='l', xlab="Years", ylab="T (°C)")
+for (mb in 2:100){
+  points(x=1850:2100, y=data_Ts[,mb], type='l', col="grey")
+}
+points(x=1850:2100, y=data_Ts[,1], type='l')
+abline(v=c(1945,2014), lty=2)
+legend("topleft", legend=c("Member 1", "Other members"), col=c("black","grey"), lty=c(1,1))
+```
+
+We use the GMST variable to represent global warming and have a non-stationary upper endpoint which changes over years.
+
+```{r}
+plot(x=1850:2100, y=data_GMST[,1], ylim=c(min(c(unlist(data_GMST))),max(c(unlist(data_GMST)))), type='l', xlab="Years", ylab="GMST (°C)")
+for (mb in 2:100){
+  points(x=1850:2100, y=data_GMST[,mb], type='l', col="grey")
+}
+points(x=1850:2100, y=data_GMST[,1], type='l')
+abline(v=c(1945,2014), lty=2)
+legend("topleft", legend=c("Member 1", "Other members"), col=c("black","grey"), lty=c(1,1))
+
+```
+
+## Estimation
+
+We estimate the parameters of the GEV distribution for all the statistical models. Parameters that do not exist in the statistical model studied are indicated by NA.
+
+```{r, message = FALSE, }
+results_estimation <- fct_run_models(data=data_mb1[96:165,], covariable=data_GMST[96:165,1])
+names(results_estimation) <- c("Initialvalues", "Model1", "Model2", "Model3", "Model4", "Model4copula")
+
+summary_est <- matrix(NA, 5, 21)
+colnames(summary_est) <- c(colnames(results_estimation$Initialvalues), "alpha")
+rownames(summary_est) <- c("Model1", "Model2", "Model3", "Model4", "Model4copula")
+summary_est["Model1",colnames(results_estimation$Model1)] <- results_estimation$Model1
+summary_est["Model2",colnames(results_estimation$Model2)] <- results_estimation$Model2
+summary_est["Model3",colnames(results_estimation$Model3)] <- results_estimation$Model3
+summary_est["Model4",colnames(results_estimation$Model4)] <- results_estimation$Model4
+summary_est["Model4copula",colnames(results_estimation$Model4copula)] <- results_estimation$Model4copula
+```
+
+```{r}
+summary_est[,c("a_Ts","b_Ts","sigma_Ts","xi_Ts")]
+summary_est[,c("a_T500","b_T500","sigma_T500","xi_T500")]
+summary_est[,c("a_Z500","b_Z500","sigma_Z500","xi_Z500")]
+summary_est[,c("a_mQ","b_mQ","sigma_mQ","xi_mQ")]
+summary_est[,c("a_Tphy","b_Tphy","sigma_Tphy","xi_Tphy")]
+```
+
+We can then compute and show the predicted upper bound for every statistical model, using the GMST values of the first ensemble member.
+
+```{r}
+bound_model1 <- fct_bound(param_est=results_estimation$Model1[1:2], covariable=data_GMST[96:165,1], data_validation=data_Ts, covariable_validation=data_GMST)
+bound_model2 <- fct_bound(param_est=results_estimation$Model2[1:2], covariable=data_GMST[96:165,1], data_validation=data_Ts, covariable_validation=data_GMST)
+bound_model3 <- fct_bound_model3(param_est=results_estimation$Model3, covariable=data_GMST[96:165,1], data_validation=data_Ts, covariable_validation=data_GMST, data_Zs=data_mb1[1,c("Zs")])
+bound_model4 <- fct_bound(param_est=results_estimation$Model4[1:2], covariable=data_GMST[96:165,1], data_validation=data_Ts, covariable_validation=data_GMST)
+bound_model4copula <- fct_bound(param_est=results_estimation$Model4copula[1:2], covariable=data_GMST[96:165,1], data_validation=data_Ts, covariable_validation=data_GMST)
+```
+
+```{r}
+limits <- range(c(bound_model1,bound_model2,bound_model3,bound_model4,bound_model4copula), na.rm=TRUE)
+plot(y=bound_model1[,1], x=1850:2100, ylim=limits, col=1, xlab="Years", ylab="T (°C)", main="Estimated upper bounds", type='l')
+lines(y=bound_model2[,1], x=1850:2100, col=6)
+lines(y=bound_model3[,1], x=1850:2100, col=3)
+lines(y=bound_model4[,1], x=1850:2100, col=4)
+lines(y=bound_model4copula[,1], x=1850:2100, col=5)
+legend("topleft", legend=c("Model 1","Model 2", "Model 3", "Model 4", "Model 4 with copula"), lty=rep(1,5), col=c(1,6,3:5), cex=0.8)
+```
+
+## Validation
+
+We check if the estimated upper bounds are exceeded by data.
+
+```{r}
+limits <- range(c(bound_model1,bound_model2,bound_model3,bound_model4,bound_model4copula,c(data_Ts)), na.rm=TRUE)
+plot(y=bound_model1[,1], x=1850:2100, ylim=limits, col=1, xlab="Years", ylab="T (°C)", main="Estimated upper bounds", type='l')
+lines(y=bound_model2[,1], x=1850:2100, col=6)
+lines(y=bound_model3[,1], x=1850:2100, col=3)
+lines(y=bound_model4[,1], x=1850:2100, col=4)
+lines(y=bound_model4copula[,1], x=1850:2100, col=5)
+
+points(x=1850:2100, y=data_Ts[,1], col="grey", cex=0.6)
+points(x=c(1850:2100)[which(data_Ts[,1]>bound_model1[,1])], y=data_Ts[which(data_Ts[,1]>bound_model1[,1]),1], col="red", cex=0.6)
+points(x=c(1850:2100)[which(data_Ts[,1]>bound_model2[,1])], y=data_Ts[which(data_Ts[,1]>bound_model2[,1]),1], col="red", cex=0.6)
+points(x=c(1850:2100)[which(data_Ts[,1]>bound_model3[,1])], y=data_Ts[which(data_Ts[,1]>bound_model3[,1]),1], col="red", cex=0.6)
+points(x=c(1850:2100)[which(data_Ts[,1]>bound_model4[,1])], y=data_Ts[which(data_Ts[,1]>bound_model4[,1]),1], col="red", cex=0.6)
+points(x=c(1850:2100)[which(data_Ts[,1]>bound_model4copula[,1])], y=data_Ts[which(data_Ts[,1]>bound_model4copula[,1]),1], col="red", cex=0.6)
+legend("topleft", legend=c("Model 1","Model 2", "Model 3", "Model 4", "Model 4 with copula", "Data from member 1", "Exceedances"), lty=c(rep(1,5),NA,NA), pch=c(rep(NA,5),1,1), col=c(1,6,3:5,"grey","red"), cex=0.6)
+```
+
+We also compute the empirical probability of exceeding the upper bounds for the same period 1945--2014 than the training period, and also for future years, with 2015--2059 defined as the short-term period and 2060--2100 the long-term period, using the validation members.
+
+These results differ from those presented in the paper, in which we repeat the estimation procedure using each ensemble member as training data.
+
+```{r}
+proba_exceedance <- matrix(NA, 5, 3)
+rownames(proba_exceedance) <- c("Model1","Model2","Model3","Model4","Model4copula")
+colnames(proba_exceedance) <- c("1945-2014","2015-2059","2060-2100")
+# Model 1
+proba_exceedance["Model1","1945-2014"] <- prop.table(table(data_Ts[96:165,2:100]>bound_model1[96:165,2:100]))["TRUE"]
+proba_exceedance["Model1","2015-2059"] <- prop.table(table(data_Ts[166:210,2:100]>bound_model1[166:210,2:100]))["TRUE"]
+proba_exceedance["Model1","2060-2100"] <- prop.table(table(data_Ts[211:251,2:100]>bound_model1[211:251,2:100]))["TRUE"]
+
+# Model 2
+proba_exceedance["Model2","1945-2014"] <- prop.table(table(data_Ts[96:165,2:100]>bound_model2[96:165,2:100]))["TRUE"]
+proba_exceedance["Model2","2015-2059"] <- prop.table(table(data_Ts[166:210,1:100]>bound_model2[166:210,1:100]))["TRUE"]
+proba_exceedance["Model2","2060-2100"] <- prop.table(table(data_Ts[211:251,1:100]>bound_model2[211:251,1:100]))["TRUE"]
+
+# Model 3
+proba_exceedance["Model3","1945-2014"] <- prop.table(table(data_Ts[96:165,2:100]>bound_model3[96:165,2:100]))["TRUE"]
+proba_exceedance["Model3","2015-2059"] <- prop.table(table(data_Ts[166:210,1:100]>bound_model3[166:210,1:100]))["TRUE"]
+proba_exceedance["Model3","2060-2100"] <- prop.table(table(data_Ts[211:251,1:100]>bound_model3[211:251,1:100]))["TRUE"]
+
+# Model 4
+proba_exceedance["Model4","1945-2014"] <- prop.table(table(data_Ts[96:165,2:100]>bound_model4[96:165,2:100]))["TRUE"]
+proba_exceedance["Model4","2015-2059"] <- prop.table(table(data_Ts[166:210,1:100]>bound_model4[166:210,1:100]))["TRUE"]
+proba_exceedance["Model4","2060-2100"] <- prop.table(table(data_Ts[211:251,1:100]>bound_model4[211:251,1:100]))["TRUE"]
+
+# Model 4 with copula
+proba_exceedance["Model4copula","1945-2014"] <- prop.table(table(data_Ts[96:165,2:100]>bound_model4copula[96:165,2:100]))["TRUE"]
+proba_exceedance["Model4copula","2015-2059"] <- prop.table(table(data_Ts[166:210,1:100]>bound_model4copula[166:210,1:100]))["TRUE"]
+proba_exceedance["Model4copula","2060-2100"] <- prop.table(table(data_Ts[211:251,1:100]>bound_model4copula[211:251,1:100]))["TRUE"]
+proba_exceedance[is.na(proba_exceedance)] <- 0
+proba_exceedance
+```
+
+Finally, we represent Q-Q plots to visually compare the statistical models.
+
+```{r figures, fig.width=10, fig.height=12, out.width="100%"}
+fct_qqplot_4models(data_validation=data_Ts, bound_model1=bound_model1, bound_model2=bound_model2, bound_model3=bound_model3, bound_model4copula=bound_model4copula, param_est=results_estimation)
+```
+
