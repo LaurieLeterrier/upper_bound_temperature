@@ -452,13 +452,13 @@ summary_est[&quot;Model4copula&quot;,colnames(results_estimation$Model4copula)] 
 ## Model3       -0.003305208 -0.0006505998 0.0007130214 -0.4118071
 ## Model4                 NA            NA           NA         NA
 ## Model4copula           NA            NA           NA         NA</code></pre>
-<pre class="r"><code>summary_est[,c(&quot;a_Tphy&quot;,&quot;b_Tphy&quot;,&quot;sigma_Tphy&quot;,&quot;xi_Tphy&quot;)]</code></pre>
-<pre><code>##              a_Tphy b_Tphy sigma_Tphy    xi_Tphy
-## Model1           NA     NA         NA         NA
-## Model2           NA     NA         NA         NA
-## Model3           NA     NA         NA         NA
-## Model4           NA     NA   1.100953 -0.3842328
-## Model4copula     NA     NA   1.135553 -0.3899624</code></pre>
+<pre class="r"><code>summary_est[,c(&quot;a_Tphy&quot;,&quot;b_Tphy&quot;,&quot;sigma_Tphy&quot;,&quot;xi_Tphy&quot;,&quot;alpha&quot;)]</code></pre>
+<pre><code>##              a_Tphy b_Tphy sigma_Tphy    xi_Tphy     alpha
+## Model1           NA     NA         NA         NA        NA
+## Model2           NA     NA         NA         NA        NA
+## Model3           NA     NA         NA         NA        NA
+## Model4           NA     NA   1.100953 -0.3842328        NA
+## Model4copula     NA     NA   1.135553 -0.3899624 0.7535812</code></pre>
 <p>We can then compute and show the predicted upper bound for every
 statistical model, using the GMST values of the first ensemble
 member.</p>

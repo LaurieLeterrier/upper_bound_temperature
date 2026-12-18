@@ -96,7 +96,7 @@ summary_est[,c("a_Ts","b_Ts","sigma_Ts","xi_Ts")]
 summary_est[,c("a_T500","b_T500","sigma_T500","xi_T500")]
 summary_est[,c("a_Z500","b_Z500","sigma_Z500","xi_Z500")]
 summary_est[,c("a_mQ","b_mQ","sigma_mQ","xi_mQ")]
-summary_est[,c("a_Tphy","b_Tphy","sigma_Tphy","xi_Tphy")]
+summary_est[,c("a_Tphy","b_Tphy","sigma_Tphy","xi_Tphy","alpha")]
 ```
 
 We can then compute and show the predicted upper bound for every statistical model, using the GMST values of the first ensemble member.
