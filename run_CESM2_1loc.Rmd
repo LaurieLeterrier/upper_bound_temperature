@@ -27,6 +27,7 @@ library(mapdata)
 library(evgam)
 library(evd)
 library(LaplacesDemon)
+library(extRemes)
 
 source("fcts.R")
 ```
